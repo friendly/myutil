@@ -1,4 +1,4 @@
-# myutil 1.10.0.9000
+# myutil 1.11.0
 
 * New skeet-posting tools, moved in from the scripts in `Dropbox/R/bluesky` (`bsky-post.R`,
   `x-post.R`) so they are versioned in git rather than synced by Dropbox, after the two
