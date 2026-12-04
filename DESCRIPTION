@@ -1,8 +1,8 @@
 Package: myutil
 Type: Package
 Title: My utility functions
-Version: 1.10.0
-Date: 2026-11-20
+Version: 1.10.0.9000
+Date: 2026-12-03
 Author: Michael Friendly
 Maintainer: Michael Friendly <friendly@yorku.ca>
 Description: A collection of my utility functions, some for Rgui, but now some for RStudio. Put in a
@@ -14,15 +14,19 @@ Encoding: UTF-8
 Imports:
     jsonlite
 Suggests:
+    atrrr,
     BiocManager,
+    curl,
     devtools,
     glue,
+    httr2,
     magick,
     pkgdown,
     remotes,
     renv,
     revdepcheck,
     spelling,
+    stringi,
     urlchecker
 Roxygen: list(markdown = TRUE)
 Config/roxygen2/version: 8.1.1

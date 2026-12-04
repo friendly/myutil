@@ -1,3 +1,15 @@
+# myutil 1.10.0.9000
+
+* New skeet-posting tools, moved in from the scripts in `Dropbox/R/bluesky` (`bsky-post.R`,
+  `x-post.R`) so they are versioned in git rather than synced by Dropbox, after the two
+  machines' copies diverged in a Dropbox conflict (2026-12-03). `skeet_from_file()`,
+  `skeet_from_text()`, `find_skeets()`, `check_skeet()` and `post_block()` read skeet blocks
+  from a tweet file and post them to Bluesky; `x_post_block()`, `x_check_skeet()`, `x_length()`,
+  `x_login()` and `x_whoami()` do the same for X; `gif_to_mp4()` and `is_animated_gif()` handle
+  animated GIFs. `Dropbox/R/bluesky/post-skeet.R` is now a thin command-line driver over these.
+  The data (tweet files, posted logs) stay in Dropbox; credentials stay in `.Renviron`. The
+  posting packages (atrrr, httr2, curl, stringi) are in Suggests.
+
 # myutil 1.10.0
 
 * `update_pkgs()` gains a `skip` argument, for packages not to update (e.g. `skip = "rjags"`).
