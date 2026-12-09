@@ -193,7 +193,7 @@ is_video <- function(path) grepl("\\.(mp4|mov)$", path, ignore.case = TRUE)
 #' @rdname x_post_block
 #' @export
 x_check_skeet <- function(s) {
-  p <- character()
+  p <- as.character(s$stray_alt)                   # ALT: lines with no image (see parse_part)
   if (!nzchar(s$text) && !length(s$image)) p <- c(p, "no text and no images")
   n <- x_length(s$text)
   if (n > X_MAX_CHARS) p <- c(p, sprintf("text is %d X-characters (max %d)", n, X_MAX_CHARS))

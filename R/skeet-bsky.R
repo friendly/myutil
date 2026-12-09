@@ -54,8 +54,13 @@
 #'
 #' * `skeet_from_file()` reads the block containing `line`; `skeet_from_text()` parses a block
 #'   given as a string; `find_skeets()` lists the blocks matching a pattern.
-#' * `check_skeet()` returns a character vector of problems (length, images, alt text, already
-#'   posted).
+#' * `check_skeet()` returns a character vector of problems (length, images, alt text, an
+#'   `ALT:` line with no image before it, already posted).
+#' * `lint_skeets()` checks every block in a file at once, so problems can be fixed before
+#'   the day a skeet is posted.
+#' * `skeets_today()` finds the skeets for a date (today by default): blocks whose event line
+#'   starts with that month and day, as in `Dec 08, 1508`, after any emoji. It previews each
+#'   one; post one with `post_block(s[[i]], dry_run = FALSE)`.
 #' * `post_block()` previews a skeet or thread and, with `dry_run = FALSE`, posts it to
 #'   Bluesky and logs it in `posted-log.csv`. [x_post_block()] does the same for X.
 #' * `gif_to_mp4()` converts an animated GIF to MP4, since a GIF posted as an image shows only
@@ -63,8 +68,12 @@
 #'
 #' Login: `BSKY_APP_USER` and `BSKY_APP_PASS` (an app password) in `.Renviron`.
 #'
-#' @param file a text file of skeet blocks; a bare name is looked for in `Dropbox/Twitter`
-#'   by `post-skeet.R`
+#' @param file a text file of skeet blocks; a bare name not found in the working directory
+#'   is looked for in `Dropbox/Twitter`
+#' @param log check the posted log for text posted before? `lint_skeets()` skips this by
+#'   default, since milestones come round every year
+#' @param date a date, or a string such as `"2026-12-09"`; only its month and day are used
+#' @param preview print and check each skeet found (a dry run of `post_block()`)
 #' @param line any line number inside the block
 #' @param text the block, as one string
 #' @param pattern a regular expression
@@ -77,13 +86,19 @@
 #' @param path an image file
 #' @return `skeet_from_*()`: an object of class `"skeet"` or `"skeet_thread"`;
 #'   `find_skeets()`: a data frame of line ranges; `check_skeet()`: a character vector;
-#'   `post_block()`: the post URL(s), invisibly.
+#'   `post_block()`: the post URL(s), invisibly; `lint_skeets()`: a data frame with one row
+#'   per problem (`start`, `end`, `first`, `problem`); `skeets_today()`: a list of skeets,
+#'   named by their first lines, invisibly.
 #' @name skeets
 #' @examples
 #' \dontrun{
 #' s <- skeet_from_file("C:/Dropbox/Twitter/tweets.txt", 5389)
 #' post_block(s)                    # preview
 #' post_block(s, dry_run = FALSE)   # post
+#'
+#' lint_skeets("milestones_tweets.txt")     # problems anywhere in the file
+#' s <- skeets_today()                      # today's milestones, previewed
+#' post_block(s[[1]], dry_run = FALSE)
 #' }
 NULL
 
@@ -126,7 +141,8 @@ dropbox_dir <- function() {
 bsky_log_file <- function() file.path(dropbox_dir(), "R/bluesky/posted-log.csv")
 BSKY_USER <- "datavisfriendly.bsky.social"
 
-img_re <- "^[A-Za-z]:[\\\\/].*\\.(jpe?g|png|gif|webp)\\s*$"
+# .jfif (a JPEG) and .avif are read too; fit_image() converts them to JPEG for posting
+img_re <- "^[A-Za-z]:[\\\\/].*\\.(jpe?g|png|gif|webp|jfif|avif)\\s*$"
 vid_re <- "^[A-Za-z]:[\\\\/].*\\.(mp4|mov|webm)\\s*$"
 BSKY_MAX_VIDEO_BYTES <- 50e6  # Bluesky allows up to 100 MB; keep posts well under that
 
@@ -172,29 +188,56 @@ parse_block <- function(lines) {
 parse_part <- function(lines) {
   text <- character(); image <- character(); alt <- character()
   video <- character(); video_alt <- character()
+  stray_alt <- character()                         # ALT: lines with no image or video to go with
   last <- ""                                       # was the last media line an image or video?
+  prev <- ""                                       # the line before: "media", "alt" or "text"
+  prev_line <- ""
   for (ln in lines) {
     if (grepl("^ALT:\\s*Video:", ln, ignore.case = TRUE)) next   # a note, not alt text
+    # Windows' "Copy as path" puts quotes around a path: take them off
+    if (grepl('^\\s*"[A-Za-z]:[\\\\/][^"]*"\\s*$', ln)) ln <- gsub('^\\s*"|"\\s*$', "", ln)
     if (grepl(img_re, ln, ignore.case = TRUE)) {
       image <- c(image, normalizePath(trimws(ln), winslash = "/", mustWork = FALSE))
       alt <- c(alt, "")
-      last <- "image"
+      last <- "image"; prev <- "media"
     } else if (grepl(vid_re, ln, ignore.case = TRUE)) {
       video <- c(video, normalizePath(trimws(ln), winslash = "/", mustWork = FALSE))
       video_alt <- c(video_alt, "")
-      last <- "video"
-    } else if (grepl("^ALT:", ln, ignore.case = TRUE) && nzchar(last)) {
-      a <- trimws(sub("^ALT:\\s*", "", ln, ignore.case = TRUE))
-      # several ALT: lines for one image or video are joined
-      if (last == "image") alt[length(alt)] <- trimws(paste(alt[length(alt)], a))
-      else video_alt[length(video_alt)] <- trimws(paste(video_alt[length(video_alt)], a))
+      last <- "video"; prev <- "media"
+    } else if (grepl("^ALT:", ln, ignore.case = TRUE)) {
+      if (prev %in% c("media", "alt")) {
+        a <- trimws(sub("^ALT:\\s*", "", ln, ignore.case = TRUE))
+        # several ALT: lines for one image or video are joined
+        if (last == "image") alt[length(alt)] <- trimws(paste(alt[length(alt)], a))
+        else video_alt[length(video_alt)] <- trimws(paste(video_alt[length(video_alt)], a))
+        prev <- "alt"
+      } else {
+        # an ALT: line after text: usually the image line is a URL, or a path that isn't
+        # recognized. It is kept out of the text, and check_skeet() reports it.
+        stray_alt <- c(stray_alt, stray_alt_message(prev_line, ln))
+      }
     } else {
       text <- c(text, ln)
+      prev <- "text"
     }
+    prev_line <- ln
   }
   structure(list(text = paste(text, collapse = "\n"), image = image, alt = alt,
-                 video = video, video_alt = video_alt),
+                 video = video, video_alt = video_alt, stray_alt = stray_alt),
             class = "skeet")
+}
+
+# Why an ALT: line has nothing to describe, from the line before it
+stray_alt_message <- function(prev_line, alt_line) {
+  alt_start <- substr(trimws(sub("^ALT:\\s*", "", alt_line, ignore.case = TRUE)), 1, 50)
+  if (grepl("https?://", prev_line))
+    sprintf(paste0("ALT: line follows a link, not an image path (only local image files are ",
+                   "attached; download the image and give its path): \"%s...\""), alt_start)
+  else if (grepl("\\.[A-Za-z0-9]{3,4}\\s*$", prev_line) && grepl("[\\\\/]", prev_line))
+    sprintf(paste0("ALT: line follows \"%s\", which is not read as an image path ",
+                   "(it must start with a drive, as C:\\...)"), trimws(prev_line))
+  else
+    sprintf("ALT: line is not right after an image or video path: \"%s...\"", alt_start)
 }
 
 #' @rdname skeets
@@ -206,6 +249,7 @@ skeet_from_text <- function(text) {
 #' @rdname skeets
 #' @export
 skeet_from_file <- function(file, line) {
+  file <- skeet_file(file)
   lines <- read_lines_utf8(file)
   b <- skeet_blocks(lines)
   i <- which(b$start <= line & b$end >= line)
@@ -220,17 +264,75 @@ skeet_from_file <- function(file, line) {
 #' @rdname skeets
 #' @export
 find_skeets <- function(file, pattern, ignore.case = TRUE) {
-  lines <- read_lines_utf8(file)
+  lines <- read_lines_utf8(skeet_file(file))
   b <- skeet_blocks(lines)
   hit <- vapply(seq_len(nrow(b)), function(i)
     any(grepl(pattern, lines[b$start[i]:b$end[i]], ignore.case = ignore.case)), NA)
   b <- b[hit, , drop = FALSE]
-  b$first <- vapply(seq_len(nrow(b)), function(i) {
-    l <- lines[b$start[i]:b$end[i]]
-    l <- l[!grepl("^(#\\S+\\s*)+\\S*$|^####", l)]
-    if (length(l)) substr(l[1], 1, 90) else ""
-  }, "")
+  b$first <- vapply(seq_len(nrow(b)), function(i) block_first(lines[b$start[i]:b$end[i]]), "")
   b
+}
+
+# The first line of a block that isn't just hashtags or a heading, shortened
+block_first <- function(l) {
+  l <- l[!grepl("^(#\\S+\\s*)+\\S*$|^####", l)]
+  if (length(l)) substr(l[1], 1, 90) else ""
+}
+
+# A bare file name (no folder) that isn't in the working directory is looked for in
+# Dropbox/Twitter, as post-skeet.R does
+skeet_file <- function(file) {
+  if (!file.exists(file) && identical(dirname(file), ".")) {
+    f2 <- file.path(dropbox_dir(), "Twitter", file)
+    if (file.exists(f2)) return(f2)
+  }
+  if (!file.exists(file)) stop("file not found: ", file)
+  file
+}
+
+#' @rdname skeets
+#' @export
+lint_skeets <- function(file, log = FALSE) {
+  lines <- read_lines_utf8(skeet_file(file))
+  b <- skeet_blocks(lines)
+  res <- lapply(seq_len(nrow(b)), function(i) {
+    bl <- lines[b$start[i]:b$end[i]]
+    if (all(is_comment_line(bl))) return(NULL)      # a heading or a commented-out block
+    s <- parse_block(bl)
+    p <- if (inherits(s, "skeet_thread")) check_thread(s, log = log) else check_skeet(s, log = log)
+    if (length(p)) data.frame(start = b$start[i], end = b$end[i], first = block_first(bl),
+                              problem = p)
+  })
+  out <- do.call(rbind, res)
+  if (is.null(out))
+    out <- data.frame(start = integer(), end = integer(), first = character(),
+                      problem = character())
+  message(sprintf("%d problem(s) in %d of %d blocks", nrow(out), length(unique(out$start)),
+                  nrow(b)))
+  out
+}
+
+#' @rdname skeets
+#' @export
+skeets_today <- function(file = "milestones_tweets.txt", date = Sys.Date(), preview = TRUE) {
+  file <- skeet_file(file)
+  date <- as.Date(date)
+  mon <- month.abb[as.integer(format(date, "%m"))]
+  day <- as.integer(format(date, "%d"))
+  # the date starts the event line, after any emoji: "Dec 08, 1508 ...", "Jun 13, 1580 ..."
+  pat <- sprintf("^[^A-Za-z0-9]*%s 0?%d, [0-9]{3,4}", mon, day)
+  b <- find_skeets(file, pat, ignore.case = FALSE)
+  if (!nrow(b)) {
+    message(sprintf("No skeets for %s %d in %s", mon, day, basename(file)))
+    return(invisible(list()))
+  }
+  out <- lapply(b$start, function(l) skeet_from_file(file, l))
+  names(out) <- b$first
+  if (preview) {
+    message(sprintf("%d skeet(s) for %s %d in %s", length(out), mon, day, basename(file)))
+    for (s in out) { post_block(s); cat("\n") }
+  }
+  invisible(out)
 }
 
 n_graphemes <- function(x) {
@@ -240,8 +342,8 @@ n_graphemes <- function(x) {
 
 #' @rdname skeets
 #' @export
-check_skeet <- function(s) {
-  p <- character()
+check_skeet <- function(s, log = TRUE) {
+  p <- as.character(s$stray_alt)                   # ALT: lines with no image (see parse_part)
   n <- n_graphemes(s$text)
   # a media-only post is allowed (e.g. a thread part that just adds pictures)
   if (!nzchar(s$text) && !length(s$image) && !length(s$video)) p <- c(p, "no text and no media")
@@ -261,16 +363,18 @@ check_skeet <- function(s) {
     vnoalt <- s$video[!nzchar(s$video_alt)]
     if (length(vnoalt)) p <- c(p, paste("no ALT text for", basename(vnoalt)))
   }
-  if (file.exists(bsky_log_file())) {
-    log <- utils::read.csv(bsky_log_file(), encoding = "UTF-8")
-    if (s$text %in% log$text) p <- c(p, "this text was posted before (see posted-log.csv)")
+  if (log && file.exists(bsky_log_file())) {
+    posted <- utils::read.csv(bsky_log_file(), encoding = "UTF-8")
+    if (s$text %in% posted$text) p <- c(p, "this text was posted before (see posted-log.csv)")
   }
   p
 }
 
-# Shrink an image that is over the size limit; returns the path to post
+# Shrink an image that is over the size limit; returns the path to post. Formats the sites
+# don't take, or don't know by that name (.avif, .jfif), are always converted to JPEG.
 fit_image <- function(path, max_bytes = BSKY_MAX_BYTES) {
-  if (file.size(path) <= max_bytes) return(path)
+  ok_format <- grepl("\\.(jpe?g|png|gif|webp)$", path, ignore.case = TRUE)
+  if (ok_format && file.size(path) <= max_bytes) return(path)
   img <- magick::image_read(path)
   img <- magick::image_flatten(img)                     # first frame / no alpha issues
   w <- magick::image_info(img)$width
@@ -438,9 +542,9 @@ print.skeet_thread <- function(x, ...) {
   invisible(x)
 }
 
-check_thread <- function(th) {
+check_thread <- function(th, log = TRUE) {
   p <- unlist(lapply(seq_along(th), function(i) {
-    pi <- check_skeet(th[[i]])
+    pi <- check_skeet(th[[i]], log = log)
     if (length(pi)) paste0("part ", i, ": ", pi)
   }))
   if (is.null(p)) character() else p

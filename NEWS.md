@@ -1,3 +1,21 @@
+# myutil 1.12.0
+
+* `lint_skeets(file)` checks every block in a tweet file at once (length, images, alt text),
+  returning a data frame of problems, so they can be fixed before posting day. It skips the
+  posted-log check by default (`log = FALSE`), since milestones come round every year.
+* `skeets_today(file, date)` finds the skeets for a date (today by default) in
+  `milestones_tweets.txt`, by the "Dec 09, 1906" at the start of the event line, and previews
+  each one; post with `post_block(s[[i]], dry_run = FALSE)`.
+* An `ALT:` line that doesn't follow an image or video path is now reported by
+  `check_skeet()` and `x_check_skeet()`, with a specific message when it follows a link (only
+  local image files are attached) or an unrecognized path. Before, it went into the post text
+  (so a skeet was suddenly far over 300 characters), or was silently joined to the alt text of
+  an earlier image.
+* `.jfif` and `.avif` image paths are recognized, and converted to JPEG when posted; image
+  paths in double quotes (as Windows' "Copy as path" gives them) are accepted.
+* A bare file name, such as `"milestones_tweets.txt"`, is looked for in `Dropbox/Twitter`
+  by `skeet_from_file()`, `find_skeets()`, `lint_skeets()` and `skeets_today()`.
+
 # myutil 1.11.0
 
 * New skeet-posting tools, moved in from the scripts in `Dropbox/R/bluesky` (`bsky-post.R`,

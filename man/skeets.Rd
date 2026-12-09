@@ -5,6 +5,8 @@
 \alias{skeet_from_text}
 \alias{skeet_from_file}
 \alias{find_skeets}
+\alias{lint_skeets}
+\alias{skeets_today}
 \alias{check_skeet}
 \alias{is_animated_gif}
 \alias{gif_to_mp4}
@@ -17,7 +19,11 @@ skeet_from_file(file, line)
 
 find_skeets(file, pattern, ignore.case = TRUE)
 
-check_skeet(s)
+lint_skeets(file, log = FALSE)
+
+skeets_today(file = "milestones_tweets.txt", date = Sys.Date(), preview = TRUE)
+
+check_skeet(s, log = TRUE)
 
 is_animated_gif(path)
 
@@ -28,14 +34,21 @@ post_block(s, dry_run = TRUE, force = FALSE)
 \arguments{
 \item{text}{the block, as one string}
 
-\item{file}{a text file of skeet blocks; a bare name is looked for in \code{Dropbox/Twitter}
-by \code{post-skeet.R}}
+\item{file}{a text file of skeet blocks; a bare name not found in the working directory
+is looked for in \code{Dropbox/Twitter}}
 
 \item{line}{any line number inside the block}
 
 \item{pattern}{a regular expression}
 
 \item{ignore.case}{passed to \code{\link[=grepl]{grepl()}}}
+
+\item{log}{check the posted log for text posted before? \code{lint_skeets()} skips this by
+default, since milestones come round every year}
+
+\item{date}{a date, or a string such as \code{"2026-12-09"}; only its month and day are used}
+
+\item{preview}{print and check each skeet found (a dry run of \code{post_block()})}
 
 \item{s}{a skeet or skeet thread, from \code{skeet_from_file()} or \code{skeet_from_text()}}
 
@@ -52,7 +65,9 @@ by \code{post-skeet.R}}
 \value{
 \verb{skeet_from_*()}: an object of class \code{"skeet"} or \code{"skeet_thread"};
 \code{find_skeets()}: a data frame of line ranges; \code{check_skeet()}: a character vector;
-\code{post_block()}: the post URL(s), invisibly.
+\code{post_block()}: the post URL(s), invisibly; \code{lint_skeets()}: a data frame with one row
+per problem (\code{start}, \code{end}, \code{first}, \code{problem}); \code{skeets_today()}: a list of skeets,
+named by their first lines, invisibly.
 }
 \description{
 Tools for posting "skeets" written as blocks in a text file, such as
@@ -64,8 +79,13 @@ Normally run through \code{Dropbox/R/bluesky/post-skeet.R}; see \code{README-pos
 \itemize{
 \item \code{skeet_from_file()} reads the block containing \code{line}; \code{skeet_from_text()} parses a block
 given as a string; \code{find_skeets()} lists the blocks matching a pattern.
-\item \code{check_skeet()} returns a character vector of problems (length, images, alt text, already
-posted).
+\item \code{check_skeet()} returns a character vector of problems (length, images, alt text, an
+\verb{ALT:} line with no image before it, already posted).
+\item \code{lint_skeets()} checks every block in a file at once, so problems can be fixed before
+the day a skeet is posted.
+\item \code{skeets_today()} finds the skeets for a date (today by default): blocks whose event line
+starts with that month and day, as in \verb{Dec 08, 1508}, after any emoji. It previews each
+one; post one with \code{post_block(s[[i]], dry_run = FALSE)}.
 \item \code{post_block()} previews a skeet or thread and, with \code{dry_run = FALSE}, posts it to
 Bluesky and logs it in \code{posted-log.csv}. \code{\link[=x_post_block]{x_post_block()}} does the same for X.
 \item \code{gif_to_mp4()} converts an animated GIF to MP4, since a GIF posted as an image shows only
@@ -79,5 +99,9 @@ Login: \code{BSKY_APP_USER} and \code{BSKY_APP_PASS} (an app password) in \code{
 s <- skeet_from_file("C:/Dropbox/Twitter/tweets.txt", 5389)
 post_block(s)                    # preview
 post_block(s, dry_run = FALSE)   # post
+
+lint_skeets("milestones_tweets.txt")     # problems anywhere in the file
+s <- skeets_today()                      # today's milestones, previewed
+post_block(s[[1]], dry_run = FALSE)
 }
 }

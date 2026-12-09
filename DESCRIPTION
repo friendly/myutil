@@ -1,8 +1,8 @@
 Package: myutil
 Type: Package
 Title: My utility functions
-Version: 1.11.0
-Date: 2026-12-03
+Version: 1.12.0
+Date: 2026-12-08
 Author: Michael Friendly
 Maintainer: Michael Friendly <friendly@yorku.ca>
 Description: A collection of my utility functions, some for Rgui, but now some for RStudio. Put in a
