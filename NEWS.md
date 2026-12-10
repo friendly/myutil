@@ -13,6 +13,9 @@
   an earlier image.
 * `.jfif` and `.avif` image paths are recognized, and converted to JPEG when posted; image
   paths in double quotes (as Windows' "Copy as path" gives them) are accepted.
+* Posts without images no longer fail with HTTP 400 "Invalid uri at $.record.embed.external.uri" when Bluesky's card service returns no URL for a link
+  (atrrr 0.2.0 bug): the link preview card is built in `link_card()`, using the link
+  itself, and a post goes out without a card if none can be made.
 * A bare file name, such as `"milestones_tweets.txt"`, is looked for in `Dropbox/Twitter`
   by `skeet_from_file()`, `find_skeets()`, `lint_skeets()` and `skeets_today()`.
 

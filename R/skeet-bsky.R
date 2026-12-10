@@ -484,7 +484,25 @@ post_part <- function(s, reply = NULL) {
   atrrr::post_skeet(text = s$text,
              image = if (length(imgs)) unname(imgs) else NULL,
              image_alt = if (length(imgs)) s$alt else NULL,
+             preview_card = if (length(imgs)) FALSE else link_card(s$text),
              .reply = reply, verbose = FALSE)
+}
+
+# The link preview card for a post without images, for the first link in its text.
+# atrrr 0.2.0 makes one itself, but when Bluesky's card service (cardyb) returns an empty
+# url, as it does for some sites, atrrr sends uri = "" and the post fails (HTTP 400
+# "Invalid uri at $.record.embed.external.uri"). Here the link itself fills an empty uri, and
+# any failure gives no card (FALSE) rather than a failed post.
+link_card <- function(text) {
+  facets <- atrrr:::parse_facets(text)
+  uri <- unlist(lapply(facets, function(f) f$features[[1]]$uri))
+  if (!length(uri)) return(FALSE)
+  card <- tryCatch(atrrr:::fetch_preview(uri[1]), error = function(e) NULL)
+  if (is.null(card)) return(FALSE)
+  if (!nzchar(card$external$uri %||% "")) card$external$uri <- uri[1]
+  if (is.null(card$external$title)) card$external$title <- ""
+  if (is.null(card$external$description)) card$external$description <- ""
+  card
 }
 
 # Read BSKY_APP_USER / BSKY_APP_PASS from .Renviron if they aren't set yet. R's home (~)
