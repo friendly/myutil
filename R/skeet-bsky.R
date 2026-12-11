@@ -18,7 +18,8 @@
 #                                        post text goes before the images.
 #   - "ALT: Video: ..." lines         -> ignored (notes about a video, not alt text)
 #   - "####" heading lines (e.g. "#### Jan") are ignored, as are commented-out lines:
-#     "%...", "#https://..." or "#C:\..." (a URL or image path switched off), and <!-- ... -->
+#     "%...", "#https://...", "#🔗https://..." or "#C:\..." (a URL or image path switched off),
+#     and <!-- ... -->
 #   - Hashtag header: usually "#TodayinHistory #dataviz #Onthisday #OTD 📊"; #Onthisday
 #     (same as #OTD), or occasionally #TodayinHistory, may be left out to stay under 300.
 #   - a line that is exactly "----"   -> splits the block into a thread: each part is a
@@ -166,14 +167,15 @@ skeet_blocks <- function(lines) {
 THREAD_MARK <- "^----\\s*$"
 
 # Lines that are commented out, never posted:
-#   "####" headings; "%..." lines; "#" right before a URL or file path (#https://..., #C:\...);
+#   "####" headings; "%..." lines; "#" right before a URL or file path (#https://..., #C:\...),
+#   also with a link emoji between (#🔗https://...);
 #   and everything inside <!-- ... --> (one line or several)
 is_comment_line <- function(lines) {
   x <- trimws(lines)
   open  <- grepl("^<!--", x)
   close <- grepl("-->\\s*$", x)
   inside <- (cumsum(open) - cumsum(c(FALSE, utils::head(close, -1)))) > 0
-  inside | close | grepl("^####|^%|^#(https?:|[A-Za-z]:[\\\\/])", x)
+  inside | close | grepl("^####|^%|^#(\U0001F517\\s*)?(https?:|[A-Za-z]:[\\\\/])", x)
 }
 
 # A block with "----" lines becomes a thread: a list of skeets, class "skeet_thread"
