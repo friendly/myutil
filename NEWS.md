@@ -11,6 +11,10 @@
   local image files are attached) or an unrecognized path. Before, it went into the post text
   (so a skeet was suddenly far over 300 characters), or was silently joined to the alt text of
   an earlier image.
+* Alt text now runs on from an `ALT:` line to the next image or video path, `----`, or the
+  end of the block: continuation lines no longer need their own `ALT:` (before, they went into
+  the post text). A joined line that looks like post text (a link, a `#hashtag` header, or a
+  🎂/💀/📅 milestone line) is reported, since post text belongs before the images.
 * `.jfif` and `.avif` image paths are recognized, and converted to JPEG when posted; image
   paths in double quotes (as Windows' "Copy as path" gives them) are accepted.
 * Posts without images no longer fail with HTTP 400 "Invalid uri at $.record.embed.external.uri" when Bluesky's card service returns no URL for a link

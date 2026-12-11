@@ -12,8 +12,10 @@
 #   - a line that is an image path    -> an image (C:\... .jpg/.png/.gif/.webp), up to 4
 #   - a line that is a video path     -> a video (C:\... .mp4/.mov/.webm), at most 1, and not
 #                                        with images; make one from a GIF with gif_to_mp4()
-#   - "ALT: ..." right after an image -> that image's (or video's) alt text; several ALT: lines
-#                                        are joined (long descriptions are split this way)
+#   - "ALT: ..." right after an image -> that image's (or video's) alt text. It runs on to the
+#                                        next image/video path, "----" or the end of the block:
+#                                        later lines, with or without "ALT:", are joined. So
+#                                        post text goes before the images.
 #   - "ALT: Video: ..." lines         -> ignored (notes about a video, not alt text)
 #   - "####" heading lines (e.g. "#### Jan") are ignored, as are commented-out lines:
 #     "%...", "#https://..." or "#C:\..." (a URL or image path switched off), and <!-- ... -->
@@ -216,6 +218,15 @@ parse_part <- function(lines) {
         # recognized. It is kept out of the text, and check_skeet() reports it.
         stray_alt <- c(stray_alt, stray_alt_message(prev_line, ln))
       }
+    } else if (prev == "alt") {
+      # a line after alt text continues it, up to the next image or video path, "----" or
+      # the end of the block. A line that looks like post text is still joined, but reported.
+      if (last == "image") alt[length(alt)] <- trimws(paste(alt[length(alt)], ln))
+      else video_alt[length(video_alt)] <- trimws(paste(video_alt[length(video_alt)], ln))
+      if (grepl(alt_suspect_re, ln))
+        stray_alt <- c(stray_alt, sprintf(
+          "line joined to ALT text looks like post text (put text before the images): \"%s...\"",
+          substr(trimws(ln), 1, 50)))
     } else {
       text <- c(text, ln)
       prev <- "text"
@@ -226,6 +237,10 @@ parse_part <- function(lines) {
                  video = video, video_alt = video_alt, stray_alt = stray_alt),
             class = "skeet")
 }
+
+# Lines that, after alt text, are probably post text: a link, a hashtag header, or a dated
+# milestone line (🎂 born, 💀 died, 📅 event)
+alt_suspect_re <- "https?://|^\\s*#[A-Za-z]|^\\s*(\U0001F382|\U0001F480|\U0001F4C5)"
 
 # Why an ALT: line has nothing to describe, from the line before it
 stray_alt_message <- function(prev_line, alt_line) {
