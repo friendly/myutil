@@ -1,5 +1,11 @@
 # myutil 1.12.0
 
+* New `pan_zoom_video(image, keys, file)` makes a pan-and-zoom ("Ken Burns") MP4 of a large
+  image, such as a historical map: the camera moves between keyframes (center, zoom, move
+  and hold times, optional caption), with eased motion, steady log-scale zoom and sub-pixel
+  crops so slow pans don't judder. `pan_zoom_preview()` draws the keyframes on the image to
+  check them before rendering, and `pan_zoom_encode()` re-encodes kept frames at another
+  size or quality. The help page has measured advice on keeping file size down.
 * `lint_skeets(file)` checks every block in a tweet file at once (length, images, alt text),
   returning a data frame of problems, so they can be fixed before posting day. It skips the
   posted-log check by default (`log = FALSE`), since milestones come round every year.
