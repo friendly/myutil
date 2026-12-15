@@ -29,7 +29,7 @@ is_animated_gif(path)
 
 gif_to_mp4(gif, mp4 = sub("\\\\.gif$", ".mp4", gif), fps = 16)
 
-post_block(s, dry_run = TRUE, force = FALSE)
+post_block(s, dry_run = TRUE, force = FALSE, reply_to = NULL)
 }
 \arguments{
 \item{text}{the block, as one string}
@@ -61,6 +61,11 @@ default, since milestones come round every year}
 \item{dry_run}{if \code{TRUE} (default), only preview and check}
 
 \item{force}{post even if the checks find problems}
+
+\item{reply_to}{optional link to a Bluesky post to reply to, as copied from the app
+(\verb{https://bsky.app/profile/<handle>/post/<id>}) or an \verb{at://} URI. Overrides a
+\verb{Reply to:} line in the block. The preview (even a dry run) looks up the post, which
+needs the login, and shows whose post it is and how it starts}
 }
 \value{
 \verb{skeet_from_*()}: an object of class \code{"skeet"} or \code{"skeet_thread"};
@@ -73,6 +78,8 @@ named by their first lines, invisibly.
 Tools for posting "skeets" written as blocks in a text file, such as
 \code{Dropbox/Twitter/tweets.txt}. A block is a run of non-blank lines: text lines, image or video
 paths, each followed by an \verb{ALT:} line, and \verb{----} lines that split it into a thread.
+A \verb{Reply to: <url>} line, with the link to someone's Bluesky post, makes it a reply to that
+post (a thread: its first part replies, the rest follow on).
 Normally run through \code{Dropbox/R/bluesky/post-skeet.R}; see \code{README-posting.md} there.
 }
 \details{
@@ -99,6 +106,9 @@ Login: \code{BSKY_APP_USER} and \code{BSKY_APP_PASS} (an app password) in \code{
 s <- skeet_from_file("C:/Dropbox/Twitter/tweets.txt", 5389)
 post_block(s)                    # preview
 post_block(s, dry_run = FALSE)   # post
+
+# a reply to someone else's post (or put "Reply to: <link>" in the block)
+post_block(s, reply_to = "https://bsky.app/profile/lecartographe.bsky.social/post/3n4iit7vwbk2n")
 
 lint_skeets("milestones_tweets.txt")     # problems anywhere in the file
 s <- skeets_today()                      # today's milestones, previewed

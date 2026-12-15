@@ -9,6 +9,11 @@
 * `pan_zoom_stills(image, keys)` renders the view held at each keyframe, at the video's size
   and with its caption, as a numbered contact sheet (or separate stills), in seconds: a
   quick way to check framing and captions while tweaking keyframes, before the slow render.
+* `post_block(s, reply_to = <link>)` posts a skeet (or thread) as a reply to someone else's
+  Bluesky post, given its bsky.app link or at:// URI; a `Reply to: <link>` line in the block
+  does the same. The preview looks up the post and shows whose it is and how it starts, and
+  reports a link that isn't a post or a post that doesn't allow replies. A reply to a reply
+  joins the original thread. `x_check_skeet()` flags such a block as not for X.
 * `lint_skeets(file)` checks every block in a tweet file at once (length, images, alt text),
   returning a data frame of problems, so they can be fixed before posting day. It skips the
   posted-log check by default (`log = FALSE`), since milestones come round every year.

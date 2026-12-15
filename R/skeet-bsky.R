@@ -24,6 +24,8 @@
 #     (same as #OTD), or occasionally #TodayinHistory, may be left out to stay under 300.
 #   - a line that is exactly "----"   -> splits the block into a thread: each part is a
 #                                        reply to the one before, with its own text/images
+#   - "Reply to: <url>" (first part)  -> post as a reply to that Bluesky post (a bsky.app
+#                                        link, or an at:// URI); same as post_block(reply_to =)
 #
 # Functions:
 #   skeet_from_file(file, line)    the block containing `line` (any line of it)
@@ -53,6 +55,8 @@
 #' Tools for posting "skeets" written as blocks in a text file, such as
 #' `Dropbox/Twitter/tweets.txt`. A block is a run of non-blank lines: text lines, image or video
 #' paths, each followed by an `ALT:` line, and `----` lines that split it into a thread.
+#' A `Reply to: <url>` line, with the link to someone's Bluesky post, makes it a reply to that
+#' post (a thread: its first part replies, the rest follow on).
 #' Normally run through `Dropbox/R/bluesky/post-skeet.R`; see `README-posting.md` there.
 #'
 #' * `skeet_from_file()` reads the block containing `line`; `skeet_from_text()` parses a block
@@ -84,6 +88,10 @@
 #' @param s a skeet or skeet thread, from `skeet_from_file()` or `skeet_from_text()`
 #' @param dry_run if `TRUE` (default), only preview and check
 #' @param force post even if the checks find problems
+#' @param reply_to optional link to a Bluesky post to reply to, as copied from the app
+#'   (`https://bsky.app/profile/<handle>/post/<id>`) or an `at://` URI. Overrides a
+#'   `Reply to:` line in the block. The preview (even a dry run) looks up the post, which
+#'   needs the login, and shows whose post it is and how it starts
 #' @param gif,mp4 paths of the GIF and the MP4 to write
 #' @param fps frame rate of the MP4
 #' @param path an image file
@@ -98,6 +106,9 @@
 #' s <- skeet_from_file("C:/Dropbox/Twitter/tweets.txt", 5389)
 #' post_block(s)                    # preview
 #' post_block(s, dry_run = FALSE)   # post
+#'
+#' # a reply to someone else's post (or put "Reply to: <link>" in the block)
+#' post_block(s, reply_to = "https://bsky.app/profile/lecartographe.bsky.social/post/3n4iit7vwbk2n")
 #'
 #' lint_skeets("milestones_tweets.txt")     # problems anywhere in the file
 #' s <- skeets_today()                      # today's milestones, previewed
@@ -165,6 +176,7 @@ skeet_blocks <- function(lines) {
 }
 
 THREAD_MARK <- "^----\\s*$"
+REPLY_RE <- "^\\s*Reply to:\\s*"     # "Reply to: https://bsky.app/profile/.../post/..."
 
 # Lines that are commented out, never posted:
 #   "####" headings; "%..." lines; "#" right before a URL or file path (#https://..., #C:\...),
@@ -193,11 +205,16 @@ parse_part <- function(lines) {
   text <- character(); image <- character(); alt <- character()
   video <- character(); video_alt <- character()
   stray_alt <- character()                         # ALT: lines with no image or video to go with
+  reply_to <- NULL
   last <- ""                                       # was the last media line an image or video?
   prev <- ""                                       # the line before: "media", "alt" or "text"
   prev_line <- ""
   for (ln in lines) {
     if (grepl("^ALT:\\s*Video:", ln, ignore.case = TRUE)) next   # a note, not alt text
+    if (grepl(REPLY_RE, ln, ignore.case = TRUE)) {
+      reply_to <- trimws(sub(REPLY_RE, "", ln, ignore.case = TRUE))
+      next
+    }
     # Windows' "Copy as path" puts quotes around a path: take them off
     if (grepl('^\\s*"[A-Za-z]:[\\\\/][^"]*"\\s*$', ln)) ln <- gsub('^\\s*"|"\\s*$', "", ln)
     if (grepl(img_re, ln, ignore.case = TRUE)) {
@@ -236,7 +253,8 @@ parse_part <- function(lines) {
     prev_line <- ln
   }
   structure(list(text = paste(text, collapse = "\n"), image = image, alt = alt,
-                 video = video, video_alt = video_alt, stray_alt = stray_alt),
+                 video = video, video_alt = video_alt, stray_alt = stray_alt,
+                 reply_to = reply_to),
             class = "skeet")
 }
 
@@ -410,6 +428,7 @@ fit_image <- function(path, max_bytes = BSKY_MAX_BYTES) {
 print.skeet <- function(x, ...) {
   src <- attr(x, "source")
   cat("----", if (!is.null(src)) src, "----\n")
+  if (!is.null(x$reply_to)) cat("Reply to:", x$reply_to, "\n")
   cat(x$text, "\n")
   cat(sprintf("[%d characters]\n", n_graphemes(x$text)))
   for (i in seq_along(x$image)) {
@@ -585,6 +604,35 @@ check_thread <- function(th, log = TRUE) {
   if (is.null(p)) character() else p
 }
 
+# The post a reply goes to, from its bsky.app link or at:// URI: the `reply` field of the new
+# record (root = the root of the post's thread, or the post itself; parent = the post), plus
+# who wrote it and what it says, to show in the preview.
+reply_target <- function(url) {
+  at <- tryCatch(atrrr:::convert_http_to_at(url), error = function(e) NA_character_)
+  if (is.na(at)) stop("not a Bluesky post link: ", url)
+  # do.call with values: atrrr re-evaluates the call's arguments elsewhere (see post_video_skeet)
+  p <- do.call(atrrr:::app_bsky_feed_get_posts, list(list(at)))$posts
+  if (!length(p)) stop("post not found (deleted?): ", url)
+  p <- p[[1]]
+  root <- p$record$reply$root %||% list(uri = p$uri, cid = p$cid)
+  list(reply = list(root = list(uri = root$uri, cid = root$cid),
+                    parent = list(uri = p$uri, cid = p$cid)),
+       handle = p$author$handle, text = p$record$text %||% "",
+       disabled = isTRUE(p$viewer$replyDisabled))
+}
+
+# Look up the post to reply to (needs the login), show it, and say what's wrong, if anything
+reply_check <- function(url) {
+  bsky_login()
+  tgt <- tryCatch(reply_target(url), error = function(e) conditionMessage(e))
+  if (is.character(tgt)) return(list(target = NULL, problem = paste("reply to:", tgt)))
+  txt <- gsub("\\s+", " ", tgt$text)
+  if (nchar(txt) > 100) txt <- paste0(substr(txt, 1, 100), "...")
+  cat(sprintf("Replying to @%s: \"%s\"\n", tgt$handle, txt))
+  list(target = tgt,
+       problem = if (tgt$disabled) sprintf("@%s doesn't allow replies to this post", tgt$handle))
+}
+
 post_url <- function(uri) sprintf("https://bsky.app/profile/datavisfriendly.bsky.social/post/%s",
                                   sub(".*/", "", uri))
 
@@ -598,9 +646,14 @@ log_post <- function(source, url, text) {
 
 # Post a thread: part 1 as a normal post, each later part as a reply to the one before
 # (same reply chain atrrr::post_thread() builds, but with fit_image() and NULL for no images)
-post_thread_block <- function(th, dry_run = TRUE, force = FALSE) {
+post_thread_block <- function(th, dry_run = TRUE, force = FALSE, reply_to = NULL) {
   print(th)
   p <- check_thread(th)
+  tgt <- NULL
+  if (!is.null(reply_to)) {
+    r <- reply_check(reply_to)
+    tgt <- r$target; p <- c(p, r$problem)
+  }
   if (length(p)) {
     cat("Problems:\n", paste0("  - ", p, collapse = "\n"), "\n", sep = "")
     if (!force) { cat("Not posted.\n"); return(invisible(NULL)) }
@@ -609,7 +662,9 @@ post_thread_block <- function(th, dry_run = TRUE, force = FALSE) {
 
   bsky_login()
   src <- if (is.null(attr(th, "source"))) "pasted" else attr(th, "source")
-  root <- prev <- NULL
+  # replying to another post: part 1 replies to it, in its thread (same root)
+  root <- if (!is.null(tgt)) tgt$reply$root
+  prev <- if (!is.null(tgt)) tgt$reply$parent
   urls <- character()
   for (i in seq_along(th)) {
     s <- th[[i]]
@@ -628,10 +683,22 @@ post_thread_block <- function(th, dry_run = TRUE, force = FALSE) {
 
 #' @rdname skeets
 #' @export
-post_block <- function(s, dry_run = TRUE, force = FALSE) {
-  if (inherits(s, "skeet_thread")) return(post_thread_block(s, dry_run, force))
+post_block <- function(s, dry_run = TRUE, force = FALSE, reply_to = NULL) {
+  first <- if (inherits(s, "skeet_thread")) s[[1]] else s
+  reply_to <- reply_to %||% first$reply_to
+  # so the preview shows the link used
+  if (inherits(s, "skeet_thread")) {
+    s[[1]]$reply_to <- reply_to
+    return(post_thread_block(s, dry_run, force, reply_to))
+  }
+  s$reply_to <- reply_to
   print(s)
   p <- check_skeet(s)
+  tgt <- NULL
+  if (!is.null(reply_to)) {
+    r <- reply_check(reply_to)
+    tgt <- r$target; p <- c(p, r$problem)
+  }
   if (length(p)) {
     cat("Problems:\n", paste0("  - ", p, collapse = "\n"), "\n", sep = "")
     if (!force) { cat("Not posted.\n"); return(invisible(NULL)) }
@@ -639,7 +706,7 @@ post_block <- function(s, dry_run = TRUE, force = FALSE) {
   if (dry_run) { cat("Dry run: not posted.\n"); return(invisible(NULL)) }
 
   bsky_login()
-  res <- post_part(s)
+  res <- post_part(s, tgt$reply)
   uri <- res$uri
   rkey <- sub(".*/", "", uri)
   url <- sprintf("https://bsky.app/profile/datavisfriendly.bsky.social/post/%s", rkey)
