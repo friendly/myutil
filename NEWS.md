@@ -6,6 +6,9 @@
   crops so slow pans don't judder. `pan_zoom_preview()` draws the keyframes on the image to
   check them before rendering, and `pan_zoom_encode()` re-encodes kept frames at another
   size or quality. The help page has measured advice on keeping file size down.
+* `pan_zoom_stills(image, keys)` renders the view held at each keyframe, at the video's size
+  and with its caption, as a numbered contact sheet (or separate stills), in seconds: a
+  quick way to check framing and captions while tweaking keyframes, before the slow render.
 * `lint_skeets(file)` checks every block in a tweet file at once (length, images, alt text),
   returning a data frame of problems, so they can be fixed before posting day. It skips the
   posted-log check by default (`log = FALSE`), since milestones come round every year.

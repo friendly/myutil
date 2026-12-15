@@ -59,6 +59,8 @@
 #' 1. Find coordinates with `pan_zoom_preview(image)`, which draws a 10% grid.
 #' 2. Write the keyframes (a CSV file is handy) and check them with
 #'    `pan_zoom_preview(image, keys)`, which draws each view as a numbered rectangle.
+#'    See each view as the video will show it, caption included, with
+#'    [pan_zoom_stills()]: seconds, rather than minutes for the video. Tweak and repeat.
 #' 3. Render with `pan_zoom_video(image, keys, file, keep_frames = TRUE, frames_dir = "frames")`.
 #'    Rendering is the slow part (about 0.12 s a frame at 1080 x 1080).
 #' 4. If the file is too big, re-encode the kept frames with [pan_zoom_encode()], which takes
@@ -253,6 +255,79 @@ pan_zoom_preview <- function(image, keys = NULL, size = c(1080, 1080), width = 1
   out
 }
 
+#' Stills of the keyframe views of a pan-and-zoom video
+#'
+#' Renders the view held at each keyframe of [pan_zoom_video()], at the video's size and
+#' with its caption, exactly as it will appear in the video -- in seconds rather than the
+#' minutes a full render takes. Use it to check framing, legibility and captions while
+#' tweaking the keyframes; [pan_zoom_preview()] shows instead where the views lie on the
+#' whole image.
+#'
+#' @inheritParams pan_zoom_video
+#' @param which keyframes to render (row numbers of `keys`); all by default
+#' @param sheet combine the stills into one contact sheet? If `FALSE`, return them as a
+#'   multi-image `magick-image`, one per keyframe
+#' @param ncol number of columns in the contact sheet
+#' @param number label each still with its keyframe number, at the top left?
+#' @param file if given, write the contact sheet there (e.g. a `.png`, or `.jpg` to keep it
+#'   small), or with `sheet = FALSE` one file per still, numbered: `file = "key.png"` writes
+#'   `key-01.png`, `key-02.png`, ...
+#' @return the contact sheet, or the stills, as a `magick-image` (invisibly if written to
+#'   `file`)
+#' @seealso [pan_zoom_preview()], [pan_zoom_video()]
+#' @export
+#' @examples
+#' \dontrun{
+#' keys <- read.csv("map-keys.csv")
+#' pan_zoom_stills("map.jpg", keys, size = c(720, 720), caption_size = 24)
+#' pan_zoom_stills("map.jpg", keys, which = 3)          # tweak one stop, look again
+#' }
+pan_zoom_stills <- function(image, keys, which = NULL, size = c(1080, 1080), bg = "white",
+                            caption_size = 36, caption_color = "white",
+                            caption_box = "#00000099", sheet = TRUE, ncol = 3,
+                            number = TRUE, file = NULL) {
+  if (!requireNamespace("magick", quietly = TRUE)) stop("pan_zoom_stills() needs the magick package")
+  size <- as.integer(2 * round(size / 2))
+  keys <- pz_check_keys(keys)
+  if (is.null(which)) which <- seq_len(nrow(keys))
+  if (any(!which %in% seq_len(nrow(keys)))) stop("which must be row numbers of keys, 1 to ", nrow(keys))
+
+  src  <- pz_prepare(image, size, bg)
+  view <- pz_clamp(src, data.frame(cx = src$offx + keys$x[which] * src$W,
+                                   cy = src$offy + keys$y[which] * src$H,
+                                   vw = src$PW / keys$zoom[which]))
+  stills <- lapply(seq_along(which), function(i) {
+    fr <- pz_render_view(src, view$cx[i], view$cy[i], view$vw[i], size)
+    cap <- keys$caption[which[i]]
+    if (!is.na(cap) && nzchar(cap))
+      fr <- pz_caption(fr, cap, caption_size, caption_color, caption_box)
+    if (number)
+      fr <- magick::image_annotate(fr, paste0(" ", which[i], " "), gravity = "northwest",
+                                   location = "+12+12", size = round(caption_size * 1.2),
+                                   color = "white", boxcolor = "#CC0000CC", weight = 700)
+    fr
+  })
+  stills <- do.call(c, stills)
+
+  if (!sheet) {
+    if (!is.null(file)) {
+      ext <- tools::file_ext(file)
+      out <- sprintf("%s-%02d.%s", tools::file_path_sans_ext(file), which, ext)
+      for (i in seq_along(out)) magick::image_write(stills[i], out[i], format = ext)
+      return(invisible(stills))
+    }
+    return(stills)
+  }
+  ncol <- min(ncol, length(stills))
+  out <- magick::image_montage(stills, tile = sprintf("%dx", ncol),
+                               geometry = sprintf("%dx%d+6+6", size[1], size[2]), bg = "grey30")
+  if (!is.null(file)) {
+    magick::image_write(out, file, format = tools::file_ext(file))   # a montage has no format
+    return(invisible(out))
+  }
+  out
+}
+
 # ---- internals --------------------------------------------------------------------------
 
 pz_check_keys <- function(keys) {
@@ -311,8 +386,11 @@ pz_path <- function(src, keys, fps, ease) {
     nh <- round(keys$hold[k] * fps)
     if (nh > 0) add(rep(kx[k], nh), rep(ky[k], nh), rep(kvw[k], nh), keys$caption[k])
   }
-  path <- do.call(rbind, rows)
-  # keep the view inside the padded image
+  pz_clamp(src, do.call(rbind, rows))
+}
+
+# Keep views (cx, cy, vw, in padded pixels) inside the padded image
+pz_clamp <- function(src, path) {
   path$vw <- pmin(path$vw, src$PW)
   vh <- path$vw / src$aspect
   path$cx <- pmin(pmax(path$cx, path$vw / 2), src$PW - path$vw / 2)

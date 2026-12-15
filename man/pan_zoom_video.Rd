@@ -75,6 +75,8 @@ small to read when the whole image is shown.
 \item Find coordinates with \code{pan_zoom_preview(image)}, which draws a 10\% grid.
 \item Write the keyframes (a CSV file is handy) and check them with
 \code{pan_zoom_preview(image, keys)}, which draws each view as a numbered rectangle.
+See each view as the video will show it, caption included, with
+\code{\link[=pan_zoom_stills]{pan_zoom_stills()}}: seconds, rather than minutes for the video. Tweak and repeat.
 \item Render with \code{pan_zoom_video(image, keys, file, keep_frames = TRUE, frames_dir = "frames")}.
 Rendering is the slow part (about 0.12 s a frame at 1080 x 1080).
 \item If the file is too big, re-encode the kept frames with \code{\link[=pan_zoom_encode]{pan_zoom_encode()}}, which takes
