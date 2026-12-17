@@ -15,6 +15,10 @@
 <url><loc>https://friendly.github.io/myutil/reference/my.par.html</loc></url>
 <url><loc>https://friendly.github.io/myutil/reference/myutil-package.html</loc></url>
 <url><loc>https://friendly.github.io/myutil/reference/outdated_pkgs.html</loc></url>
+<url><loc>https://friendly.github.io/myutil/reference/pan_zoom_encode.html</loc></url>
+<url><loc>https://friendly.github.io/myutil/reference/pan_zoom_preview.html</loc></url>
+<url><loc>https://friendly.github.io/myutil/reference/pan_zoom_stills.html</loc></url>
+<url><loc>https://friendly.github.io/myutil/reference/pan_zoom_video.html</loc></url>
 <url><loc>https://friendly.github.io/myutil/reference/release_build.html</loc></url>
 <url><loc>https://friendly.github.io/myutil/reference/release_check.html</loc></url>
 <url><loc>https://friendly.github.io/myutil/reference/release_checks.html</loc></url>
@@ -36,10 +40,12 @@
 <url><loc>https://friendly.github.io/myutil/reference/save_installed_pkgs.html</loc></url>
 <url><loc>https://friendly.github.io/myutil/reference/setwd.html</loc></url>
 <url><loc>https://friendly.github.io/myutil/reference/short.path.html</loc></url>
+<url><loc>https://friendly.github.io/myutil/reference/skeets.html</loc></url>
 <url><loc>https://friendly.github.io/myutil/reference/sourceDir.html</loc></url>
 <url><loc>https://friendly.github.io/myutil/reference/update_github.html</loc></url>
 <url><loc>https://friendly.github.io/myutil/reference/update_pkgs.html</loc></url>
 <url><loc>https://friendly.github.io/myutil/reference/upgrade_r_library.html</loc></url>
 <url><loc>https://friendly.github.io/myutil/reference/use_data_doc.html</loc></url>
+<url><loc>https://friendly.github.io/myutil/reference/x_post_block.html</loc></url>
 </urlset>
 

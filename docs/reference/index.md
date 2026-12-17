@@ -43,6 +43,18 @@
 - [`outdated_pkgs()`](https://friendly.github.io/myutil/reference/outdated_pkgs.md)
   : Installed packages with newer versions available
 
+- [`pan_zoom_encode()`](https://friendly.github.io/myutil/reference/pan_zoom_encode.md)
+  : Encode pan-and-zoom frames as an MP4
+
+- [`pan_zoom_preview()`](https://friendly.github.io/myutil/reference/pan_zoom_preview.md)
+  : Preview the keyframes of a pan-and-zoom video
+
+- [`pan_zoom_stills()`](https://friendly.github.io/myutil/reference/pan_zoom_stills.md)
+  : Stills of the keyframe views of a pan-and-zoom video
+
+- [`pan_zoom_video()`](https://friendly.github.io/myutil/reference/pan_zoom_video.md)
+  : Pan-and-zoom video of a large image
+
 - [`release_build()`](https://friendly.github.io/myutil/reference/release_build.md)
   : Build a package's tarball, vignettes, and manual
 
@@ -117,6 +129,17 @@
 - [`short.path()`](https://friendly.github.io/myutil/reference/short.path.md)
   : Return a shortened version of a path
 
+- [`skeet_from_text()`](https://friendly.github.io/myutil/reference/skeets.md)
+  [`skeet_from_file()`](https://friendly.github.io/myutil/reference/skeets.md)
+  [`find_skeets()`](https://friendly.github.io/myutil/reference/skeets.md)
+  [`lint_skeets()`](https://friendly.github.io/myutil/reference/skeets.md)
+  [`skeets_today()`](https://friendly.github.io/myutil/reference/skeets.md)
+  [`check_skeet()`](https://friendly.github.io/myutil/reference/skeets.md)
+  [`is_animated_gif()`](https://friendly.github.io/myutil/reference/skeets.md)
+  [`gif_to_mp4()`](https://friendly.github.io/myutil/reference/skeets.md)
+  [`post_block()`](https://friendly.github.io/myutil/reference/skeets.md)
+  : Post skeets to Bluesky (and X) from a tweet file
+
 - [`sourceDir()`](https://friendly.github.io/myutil/reference/sourceDir.md)
   : Source all R files in a given directory Source all R files in a
   given directory into the current R session. Typically used to test
@@ -133,3 +156,10 @@
 
 - [`use_data_doc()`](https://friendly.github.io/myutil/reference/use_data_doc.md)
   : Generate Outline Documentation for a Data Set in Roxygen Format
+
+- [`x_login()`](https://friendly.github.io/myutil/reference/x_post_block.md)
+  [`x_whoami()`](https://friendly.github.io/myutil/reference/x_post_block.md)
+  [`x_length()`](https://friendly.github.io/myutil/reference/x_post_block.md)
+  [`x_check_skeet()`](https://friendly.github.io/myutil/reference/x_post_block.md)
+  [`x_post_block()`](https://friendly.github.io/myutil/reference/x_post_block.md)
+  : Post skeets to X
